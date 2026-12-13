@@ -3,6 +3,8 @@ package com.lagzero.backend.controller;
 import com.lagzero.backend.model.Boleta;
 import com.lagzero.backend.repository.BoletaRepository;
 import com.lagzero.backend.repository.ProductoRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -10,8 +12,9 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/boletas")
+@RequestMapping("/api/v1/boletas")
 @CrossOrigin(origins = "http://localhost:5173")
+@Tag(name = "Boletas", description = "Gestión de órdenes, ventas y detalle de compras")
 public class BoletaController {
 
     private final BoletaRepository boletaRepo;
@@ -23,11 +26,13 @@ public class BoletaController {
     }
 
     @GetMapping
+    @Operation(summary = "Listar todas las boletas con sus detalles")
     public List<Boleta> listar() {
         return boletaRepo.findAll();
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Obtener una boleta y su detalle por ID")
     public ResponseEntity<Boleta> obtenerPorId(@PathVariable Long id) {
         return boletaRepo.findById(id)
                 .map(ResponseEntity::ok)
@@ -35,6 +40,7 @@ public class BoletaController {
     }
 
     @PostMapping
+    @Operation(summary = "Generar una nueva boleta y descontar stock de productos")
     public Boleta crear(@RequestBody Map<String, Object> payload) {
         Boleta boleta = new Boleta();
         boleta.setUsuarioEmail(String.valueOf(payload.getOrDefault("usuarioEmail", "cliente@lagzero.cl")));
@@ -64,6 +70,7 @@ public class BoletaController {
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Actualizar una boleta existente")
     public ResponseEntity<Boleta> actualizar(@PathVariable Long id, @RequestBody Boleta datos) {
         return boletaRepo.findById(id).map(b -> {
             b.setUsuarioEmail(datos.getUsuarioEmail());
@@ -74,17 +81,8 @@ public class BoletaController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    @PatchMapping("/{id}")
-    public ResponseEntity<Boleta> actualizarParcial(@PathVariable Long id, @RequestBody Map<String, Object> cambios) {
-        return boletaRepo.findById(id).map(b -> {
-            if (cambios.containsKey("metodoPago")) b.setMetodoPago(String.valueOf(cambios.get("metodoPago")));
-            if (cambios.containsKey("total")) b.setTotal(Integer.parseInt(String.valueOf(cambios.get("total"))));
-            if (cambios.containsKey("resumenItems")) b.setResumenItems(String.valueOf(cambios.get("resumenItems")));
-            return ResponseEntity.ok(boletaRepo.save(b));
-        }).orElse(ResponseEntity.notFound().build());
-    }
-
     @DeleteMapping("/{id}")
+    @Operation(summary = "Eliminar una boleta")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         if (!boletaRepo.existsById(id)) return ResponseEntity.notFound().build();
         boletaRepo.deleteById(id);

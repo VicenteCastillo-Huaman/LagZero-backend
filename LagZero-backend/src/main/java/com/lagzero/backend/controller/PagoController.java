@@ -1,5 +1,7 @@
 package com.lagzero.backend.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -8,19 +10,21 @@ import org.springframework.web.client.RestClient;
 import java.util.*;
 
 @RestController
-@RequestMapping("/api/pagos")
+@RequestMapping("/api/v1/pagos")
 @CrossOrigin(origins = "http://localhost:5173")
+@Tag(name = "Pagos", description = "Integración con Mercado Pago Checkout Pro")
 public class PagoController {
 
     @Value("${mercadopago.access.token}")
     private String mpAccessToken;
 
-    @GetMapping("/estado/{paymentId}")
-    public ResponseEntity<?> consultarPago(@PathVariable String paymentId) {
+    @GetMapping("/estado/{id}")
+    @Operation(summary = "Consultar el estado de un pago por ID")
+    public ResponseEntity<?> consultarPago(@PathVariable String id) {
         try {
             RestClient restClient = RestClient.create();
             Map<?, ?> pago = restClient.get()
-                    .uri("https://api.mercadopago.com/v1/payments/" + paymentId)
+                    .uri("https://api.mercadopago.com/v1/payments/" + id)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + mpAccessToken)
                     .retrieve()
                     .body(Map.class);
@@ -32,6 +36,7 @@ public class PagoController {
     }
 
     @PostMapping("/crear-preferencia")
+    @Operation(summary = "Crear preferencia de pago en Mercado Pago y obtener init_point")
     public ResponseEntity<?> crearPreferencia(@RequestBody Map<String, Object> payload) {
         try {
             Object itemsObj = payload.get("items");
@@ -76,12 +81,13 @@ public class PagoController {
         }
     }
 
-    @PutMapping("/preferencia/{preferenceId}")
-    public ResponseEntity<?> actualizarPreferencia(@PathVariable String preferenceId, @RequestBody Map<String, Object> body) {
+    @PutMapping("/preferencia/{id}")
+    @Operation(summary = "Actualizar una preferencia de pago por ID")
+    public ResponseEntity<?> actualizarPreferencia(@PathVariable String id, @RequestBody Map<String, Object> body) {
         try {
             RestClient restClient = RestClient.create();
             Map<?, ?> respuesta = restClient.put()
-                    .uri("https://api.mercadopago.com/checkout/preferences/" + preferenceId)
+                    .uri("https://api.mercadopago.com/checkout/preferences/" + id)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + mpAccessToken)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
@@ -94,31 +100,13 @@ public class PagoController {
         }
     }
 
-    @PatchMapping("/preferencia/{preferenceId}/expirar")
-    public ResponseEntity<?> expirarPreferencia(@PathVariable String preferenceId) {
-        try {
-            RestClient restClient = RestClient.create();
-            Map<String, Object> body = Map.of("expires", true);
-            Map<?, ?> respuesta = restClient.put()
-                    .uri("https://api.mercadopago.com/checkout/preferences/" + preferenceId)
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + mpAccessToken)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(Map.class);
-            return ResponseEntity.ok(respuesta);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", "Error al expirar preferencia: " + e.getMessage()));
-        }
-    }
-
-    @DeleteMapping("/cancelar/{paymentId}")
-    public ResponseEntity<?> cancelarPago(@PathVariable String paymentId) {
+    @DeleteMapping("/cancelar/{id}")
+    @Operation(summary = "Cancelar un pago pendiente por ID")
+    public ResponseEntity<?> cancelarPago(@PathVariable String id) {
         try {
             RestClient restClient = RestClient.create();
             Map<?, ?> respuesta = restClient.put()
-                    .uri("https://api.mercadopago.com/v1/payments/" + paymentId)
+                    .uri("https://api.mercadopago.com/v1/payments/" + id)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + mpAccessToken)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("status", "cancelled"))

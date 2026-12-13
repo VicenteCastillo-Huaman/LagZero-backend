@@ -2,15 +2,17 @@ package com.lagzero.backend.controller;
 
 import com.lagzero.backend.model.Categoria;
 import com.lagzero.backend.repository.CategoriaRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
-@RequestMapping("/api/categorias")
+@RequestMapping("/api/v1/categorias")
 @CrossOrigin(origins = "http://localhost:5173")
+@Tag(name = "Categorías", description = "Gestión de categorías de productos")
 public class CategoriaController {
 
     private final CategoriaRepository categoriaRepo;
@@ -20,11 +22,13 @@ public class CategoriaController {
     }
 
     @GetMapping
+    @Operation(summary = "Listar todas las categorías")
     public List<Categoria> listar() {
         return categoriaRepo.findAll();
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Obtener una categoría por ID")
     public ResponseEntity<Categoria> obtenerPorId(@PathVariable Long id) {
         return categoriaRepo.findById(id)
                 .map(ResponseEntity::ok)
@@ -32,11 +36,13 @@ public class CategoriaController {
     }
 
     @PostMapping
+    @Operation(summary = "Crear una nueva categoría")
     public Categoria crear(@RequestBody Categoria categoria) {
         return categoriaRepo.save(categoria);
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Actualizar una categoría existente")
     public ResponseEntity<Categoria> actualizar(@PathVariable Long id, @RequestBody Categoria datos) {
         return categoriaRepo.findById(id).map(c -> {
             c.setNombre(datos.getNombre());
@@ -46,17 +52,8 @@ public class CategoriaController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    @PatchMapping("/{id}")
-    public ResponseEntity<Categoria> actualizarParcial(@PathVariable Long id, @RequestBody Map<String, Object> cambios) {
-        return categoriaRepo.findById(id).map(c -> {
-            if (cambios.containsKey("nombre")) c.setNombre(String.valueOf(cambios.get("nombre")));
-            if (cambios.containsKey("descripcion")) c.setDescripcion(String.valueOf(cambios.get("descripcion")));
-            if (cambios.containsKey("activa")) c.setActiva(Boolean.parseBoolean(String.valueOf(cambios.get("activa"))));
-            return ResponseEntity.ok(categoriaRepo.save(c));
-        }).orElse(ResponseEntity.notFound().build());
-    }
-
     @DeleteMapping("/{id}")
+    @Operation(summary = "Eliminar una categoría")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         if (!categoriaRepo.existsById(id)) return ResponseEntity.notFound().build();
         categoriaRepo.deleteById(id);

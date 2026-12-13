@@ -3,6 +3,8 @@ package com.lagzero.backend.controller;
 import com.lagzero.backend.model.Usuario;
 import com.lagzero.backend.repository.UsuarioRepository;
 import com.lagzero.backend.security.JwtUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -11,8 +13,9 @@ import java.util.Map;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api/v1/auth")
 @CrossOrigin(origins = "http://localhost:5173")
+@Tag(name = "Autenticación", description = "Registro e inicio de sesión con JWT")
 public class AuthController {
 
     private final UsuarioRepository usuarioRepo;
@@ -25,20 +28,31 @@ public class AuthController {
         this.jwtUtil = jwtUtil;
     }
 
-    @GetMapping("/validar-token")
-    public ResponseEntity<?> validarToken(@RequestHeader("Authorization") String authHeader) {
-        String token = authHeader.replace("Bearer ", "");
-        if (!jwtUtil.validarToken(token)) {
-            return ResponseEntity.status(401).body(Map.of("valido", false));
+    @PostMapping("/register")
+    @Operation(summary = "Registrar un nuevo usuario y generar su token JWT")
+    public ResponseEntity<?> register(@RequestBody Map<String, String> req) {
+        String nombre = req.get("nombre");
+        String email = req.get("email");
+        String password = req.get("password");
+
+        if (usuarioRepo.existsByEmail(email)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Ese correo ya está registrado"));
         }
+
+        Usuario nuevo = new Usuario(nombre, email, passwordEncoder.encode(password), "CLIENTE");
+        usuarioRepo.save(nuevo);
+        String token = jwtUtil.generarToken(nuevo.getEmail(), nuevo.getRol());
         return ResponseEntity.ok(Map.of(
-                "valido", true,
-                "email", jwtUtil.extraerEmail(token),
-                "rol", jwtUtil.extraerRol(token)
+                "mensaje", "Cuenta creada correctamente",
+                "token", token,
+                "nombre", nuevo.getNombre(),
+                "email", nuevo.getEmail(),
+                "rol", nuevo.getRol()
         ));
     }
 
     @PostMapping("/login")
+    @Operation(summary = "Iniciar sesión y obtener token JWT")
     public ResponseEntity<?> login(@RequestBody Map<String, String> req) {
         String email = req.get("email");
         String password = req.get("password");
@@ -55,22 +69,8 @@ public class AuthController {
                 .orElse(ResponseEntity.status(401).body(Map.of("error", "Credenciales incorrectas")));
     }
 
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody Map<String, String> req) {
-        String nombre = req.get("nombre");
-        String email = req.get("email");
-        String password = req.get("password");
-
-        if (usuarioRepo.existsByEmail(email)) {
-            return ResponseEntity.badRequest().body("Ese correo ya está registrado");
-        }
-
-        Usuario nuevo = new Usuario(nombre, email, passwordEncoder.encode(password), "CLIENTE");
-        usuarioRepo.save(nuevo);
-        return ResponseEntity.ok(Map.of("mensaje", "Cuenta creada correctamente"));
-    }
-
     @PostMapping("/google")
+    @Operation(summary = "Iniciar sesión con Google OAuth 2.0 y obtener token JWT")
     public ResponseEntity<?> loginGoogle(@RequestBody Map<String, String> req) {
         String email = req.get("email");
         String nombre = req.getOrDefault("nombre", "Usuario Google");
@@ -93,35 +93,5 @@ public class AuthController {
                 "email", usuario.getEmail(),
                 "rol", usuario.getRol()
         ));
-    }
-
-    @PutMapping("/perfil/{id}")
-    public ResponseEntity<?> actualizarPerfil(@PathVariable Long id, @RequestBody Map<String, String> req) {
-        return usuarioRepo.findById(id).map(u -> {
-            if (req.containsKey("nombre")) u.setNombre(req.get("nombre"));
-            if (req.containsKey("email")) u.setEmail(req.get("email"));
-            usuarioRepo.save(u);
-            return ResponseEntity.ok(Map.of("mensaje", "Perfil actualizado", "nombre", u.getNombre(), "email", u.getEmail()));
-        }).orElse(ResponseEntity.notFound().build());
-    }
-
-    @PatchMapping("/cambiar-password/{id}")
-    public ResponseEntity<?> cambiarPassword(@PathVariable Long id, @RequestBody Map<String, String> req) {
-        return usuarioRepo.findById(id).map(u -> {
-            String nuevaPass = req.get("password");
-            if (nuevaPass == null || nuevaPass.length() < 4) {
-                return ResponseEntity.badRequest().body(Map.of("error", "La contraseña debe tener al menos 4 caracteres"));
-            }
-            u.setPassword(passwordEncoder.encode(nuevaPass));
-            usuarioRepo.save(u);
-            return ResponseEntity.ok(Map.of("mensaje", "Contraseña actualizada correctamente"));
-        }).orElse(ResponseEntity.notFound().build());
-    }
-
-    @DeleteMapping("/cuenta/{id}")
-    public ResponseEntity<Void> eliminarCuenta(@PathVariable Long id) {
-        if (!usuarioRepo.existsById(id)) return ResponseEntity.notFound().build();
-        usuarioRepo.deleteById(id);
-        return ResponseEntity.noContent().build();
     }
 }
