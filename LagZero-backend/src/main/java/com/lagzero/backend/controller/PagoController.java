@@ -49,7 +49,8 @@ public class PagoController {
                         mpItem.put("id", String.valueOf(item.get("id")));
                         mpItem.put("title", item.get("title"));
                         mpItem.put("quantity", Integer.parseInt(String.valueOf(item.get("quantity"))));
-                        mpItem.put("unit_price", Double.parseDouble(String.valueOf(item.get("unit_price"))));
+                        long precioClp = Math.round(Double.parseDouble(String.valueOf(item.get("unit_price"))));
+                        mpItem.put("unit_price", precioClp);
                         mpItem.put("currency_id", "CLP");
                         itemsMP.add(mpItem);
                     }
@@ -61,9 +62,13 @@ public class PagoController {
             backUrls.put("failure", "http://localhost:5173/carrito?pago=error");
             backUrls.put("pending", "http://localhost:5173/carrito?pago=pendiente");
 
+            Map<String, Object> payer = new HashMap<>();
+            payer.put("email", "comprador_prueba_lagzero@testuser.com");
+
             Map<String, Object> body = new HashMap<>();
             body.put("items", itemsMP);
             body.put("back_urls", backUrls);
+            body.put("payer", payer);
 
             RestClient restClient = RestClient.create();
             Map<?, ?> respuestaMP = restClient.post()
